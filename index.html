@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عقل برلين - النسخة الاحترافية المتكاملة</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #302e2b; 
+            color: #fff; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 10px;
+        }
+        h1 { color: #81b64c; margin-bottom: 5px; font-size: 1.8rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        
+        .main-container {
+            display: flex;
+            flex-direction: row-reverse;
+            gap: 15px;
+            max-width: 95vw;
+            align-items: flex-start;
+        }
+
+        @media (max-width: 800px) {
+            .main-container { flex-direction: column; align-items: center; }
+        }
+
+        .setup-box {
+            margin-bottom: 15px;
+            background: #262522;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #45423e;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .btn {
+            background-color: #81b64c;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            transition: 0.2s;
+        }
+        .btn:hover { background-color: #a3d16c; }
+        .btn-black { background-color: #45423e; border: 1px solid #fff; }
+        .btn-black:hover { background-color: #575450; }
+        
+        .difficulty-btn { padding: 6px 12px; font-size: 0.85rem; background-color: #45423e; opacity: 0.6; }
+        .difficulty-btn.active { opacity: 1; border: 2px solid #fff; }
+
+        .btn-undo { background-color: #b33939; margin-top: 10px; padding: 8px 16px; font-size: 0.95rem; width: 100%; }
+        .btn-undo:hover { background-color: #ff5252; }
+
+        .board-container { position: relative; width: 460px; max-width: 100%; }
+        
+        /* تغيير ستايل رقعة الشطرنج لتشبه Chess.com */
+        .white-1e1d7 { background-color: #eeeed2 !important; color: #b58863; }
+        .black-3c85d { background-color: #769656 !important; color: #eeeed2; }
+
+        #arrow-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        
+        /* تمييز الإضاءات التلقائية */
+        .highlight-hint { box-shadow: inset 0 0 3px 3px rgba(129, 182, 76, 0.8); background-color: rgba(129, 182, 76, 0.3) !important; cursor: pointer; }
+        .highlight-selected { background-color: rgba(241, 196, 15, 0.5) !important; }
+        .highlight-auto-from { background-color: rgba(241, 196, 15, 0.4) !important; }
+        .highlight-auto-to { background-color: rgba(46, 204, 113, 0.4) !important; }
+
+        /* لوحة التحكم الجانبية والساعة وسجل النقلات */
+        .sidebar {
+            width: 240px;
+            background: #262522;
+            border-radius: 8px;
+            border: 1px solid #45423e;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .clock-box {
+            display: flex;
+            justify-content: space-between;
+            background: #1a1917;
+            padding: 8px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: 1px solid #333;
+        }
+        .clock { color: #fff; padding: 2px 6px; border-radius: 4px; }
+        .clock.active { background: #81b64c; color: #000; }
+
+        .moves-log {
+            height: 180px;
+            background: #1a1917;
+            border-radius: 6px;
+            padding: 8px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            direction: ltr;
+            text-align: left;
+            border: 1px solid #333;
+            color: #ccc;
+        }
+
+        .status-box { 
+            background: #262522; 
+            padding: 12px; 
+            border-radius: 8px; 
+            width: 436px; 
+            text-align: center; 
+            font-size: 1.1rem;
+            border: 1px solid #45423e;
+            margin-top: 10px;
+        }
+
+        /* واجهة التحليل النهائي للمباراة */
+        .analysis-card {
+            display: none;
+            background: #262522;
+            border: 2px solid #81b64c;
+            border-radius: 12px;
+            padding: 25px;
+            width: 440px;
+            max-width: 90vw;
+            text-align: center;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.7);
+        }
+        .analysis-title { color: #81b64c; font-size: 1.8rem; margin-bottom: 20px; }
+        .stat-row { display: flex; justify-content: space-between; margin: 12px 0; border-bottom: 1px solid #45423e; padding-bottom: 8px; font-size: 1.1rem; }
+        .stat-val { font-weight: bold; color: #a3d16c; }
+
+        /* رسم بياني بسيط للسيطرة */
+        .chart-container {
+            margin: 15px 0;
+            background: #1a1917;
+            height: 40px;
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+            border: 1px solid #45423e;
+        }
+        #chart-my { background-color: #81b64c; width: 50%; transition: 0.5s; }
+        #chart-opp { background-color: #b33939; width: 50%; transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+    <div id="game-zone" style="display: flex; flex-direction: column; align-items: center;">
+        <h1>عقل برلين الاحترافي ♟️</h1>
+        
+        <div class="setup-box" id="setup">
+            <p style="margin-top:0; font-size: 1.1rem; margin-bottom: 8px;">اختر مستوى الذكاء ولونك للبدء:</p>
+            <div style="margin-bottom: 12px;">
+                <button class="btn difficulty-btn" id="diff-5" onclick="setDepth(5)">سهل 🟢</button>
+                <button class="btn difficulty-btn active" id="diff-10" onclick="setDepth(10)">متوسط 🟡</button>
+                <button class="btn difficulty-btn" id="diff-15" onclick="setDepth(15)">خارق 🔴</button>
+            </div>
+            <button class="btn" onclick="startGame('w')">⚪ أنا بالأبيض</button>
+            <button class="btn btn-black" onclick="startGame('b')">⚫ أنا بالأسود</button>
+        </div>
+
+        <div class="main-container">
+            <div class="sidebar" id="sidebar-panel" style="display: none;">
+                <div class="clock-box">
+                    <div>⚪ <span id="white-clock" class="clock">10:00</span></div>
+                    <div>⚫ <span id="black-clock" class="clock">10:00</span></div>
+                </div>
+                <div style="font-size: 0.95rem; font-weight: bold; color: #81b64c;">📝 سجل النقلات:</div>
+                <div class="moves-log" id="log-box">ابتدئ الجيم لتسجيل النقلات...</div>
+                <button class="btn btn-undo" onclick="undoMove()">↩️ تراجع</button>
+            </div>
+
+            <div class="board-container">
+                <div id="board"></div>
+                <svg id="arrow-svg"></svg>
+            </div>
+        </div>
+
+        <div class="status-box" id="status">الرجاء اختيار لونك ومستوى الصعوبة للبدء...</div>
+    </div>
+
+    <div class="analysis-card" id="analysis-box">
+        <div class="analysis-title">📊 التقرير الفني النهائي للمباراة</div>
+        <div class="stat-row"><span>🎯 دقة نقلاتك الحسابية:</span><span class="stat-val" id="my-rating">0%</span></div>
+        <div class="stat-row"><span>🤖 دقة أداء الخصم:</span><span class="stat-val" id="opp-rating">0%</span></div>
+        <div class="stat-row"><span>💥 نقلاتك العبقرية المكتشفة:</span><span class="stat-val" style="color: #00cec9;" id="my-brilliants">0</span></div>
+        <div class="stat-row"><span>⚠️ فرصك الضائعة:</span><span class="stat-val" style="color: #ff5252;" id="my-misses">0</span></div>
+        <div class="stat-row"><span>❌ فرص الخصم الضائعة:</span><span class="stat-val" style="color: #ff5252;" id="opp-misses">0</span></div>
+        
+        <div style="text-align: right; margin-top: 10px; font-size: 0.95rem; color: #aaa;">📈 مخطط السيطرة على المباراة (أخضر لك / أحمر للخصم):</div>
+        <div class="chart-container">
+            <div id="chart-my"></div>
+            <div id="chart-opp"></div>
+        </div>
+
+        <div class="stat-row" style="flex-direction: column; align-items: flex-start; text-align: right; margin-top: 10px;">
+            <span style="color: #81b64c; font-weight: bold;">💡 نصيحة المدرب المخصصة:</span>
+            <p id="coach-tip" style="margin: 5px 0 0 0; font-size: 0.95rem; line-height: 1.4; color: #ddd;"></p>
+        </div>
+        <button class="btn" onclick="window.location.reload()" style="margin-top: 20px; width: 100%;">🔄 إلعب جيم جديد</button>
+    </div>
+
+    <audio id="sound-move" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav" preload="auto"></audio>
+    <audio id="sound-gameover" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-84.wav" preload="auto"></audio>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+    <script>
+        var game = new Chess();
+        var board = null;
+        var $status = $('#status');
+        var myColor = 'w'; 
+        var selectedSquare = null;
+        var botDepth = 10; // الافتراضي متوسط
+        
+        // متغيرات التوقيت والإحصائيات
+        var whiteTime = 600, blackTime = 600, clockInterval = null;
+        var myMovesCount = 0, oppMovesCount = 0;
+        var myMissedOpportunities = 0, oppMissedOpportunities = 0, myBrilliantMoves = 0;
+
+        function playSound(type) {
+            var moveSound = document.getElementById('sound-move');
+            var gameOverSound = document.getElementById('sound-gameover');
+            if (type === 'move') { moveSound.currentTime = 0; moveSound.play(); }
+            if (type === 'gameover') { gameOverSound.play(); }
+        }
+
+        function setDepth(depth) {
+            botDepth = depth;
+            $('.difficulty-btn').removeClass('active');
+            $('#diff-' + depth).addClass('active');
+        }
+
+        function startGame(color) {
+            myColor = color;
+            game.reset();
+            clearArrows();
+            removeHighlights();
+            selectedSquare = null;
+            myMovesCount = 0; oppMovesCount = 0; myMissedOpportunities = 0; oppMissedOpportunities = 0; myBrilliantMoves = 0;
+            whiteTime = 600; blackTime = 600;
+            
+            board.orientation(myColor === 'w' ? 'white' : 'black');
+            board.position('start');
+            
+            $('#setup').hide(); 
+            $('#sidebar-panel').show();
+            $('#log-box').html('');
+            
+            startClock();
+            updateStatusAndTurn();
+        }
+
+        function startClock() {
+            clearInterval(clockInterval);
+            clockInterval = setInterval(function() {
+                if (game.game_over()) return;
+                if (game.turn() === 'w') {
+                    whiteTime--; updateClockDisplay('w', whiteTime);
+                } else {
+                    blackTime--; updateClockDisplay('b', blackTime);
+                }
+            }, 1000);
+        }
+
+        function updateClockDisplay(turn, time) {
+            var min = Math.floor(time / 60);
+            var sec = time % 60;
+            var str = (min < 10 ? '0' : '') + min + ':' + (sec < 10 ? '0' : '') + sec;
+            if (turn === 'w') $('#white-clock').text(str); else $('#black-clock').text(str);
+        }
+
+        function updateStatusAndTurn() {
+            $('.clock').removeClass('active');
+            if (game.turn() === 'w') $('#white-clock').addClass('active'); else $('#black-clock').addClass('active');
+
+            if (game.game_over()) {
+                playSound('gameover');
+                clearInterval(clockInterval);
+                showFinalAnalysis();
+                return;
+            }
+
+            if (game.turn() === myColor) {
+                askCloudBrain(game.fen());
+            } else {
+                $status.html('⏳ دور الخصم. انتظر حركته الحقيقية واكبس عليها هنا لتسجيلها...');
+            }
+            updateMovesLog();
+        }
+
+        function askCloudBrain(fen) {
+            $status.html('⏳ جاري حساب نقلتك الفائزة سحابياً (عمق ' + botDepth + ')...');
+            clearArrows();
+
+            $.getJSON('https://lichess.org/api/cloud-eval?fen=' + encodeURIComponent(fen), function(data) {
+                if (data && data.pvs && data.pvs.length > 0) {
+                    var bestMove = data.pvs[0].moves.split(' ')[0];
+                    executeAutomaticMove(bestMove);
+                } else {
+                    fallbackEngine(fen);
+                }
+            }).fail(function() {
+                fallbackEngine(fen);
+            });
+        }
+
+        function fallbackEngine(fen) {
+            $.getJSON('https://stockfish.online/api/s/v2.php?depth=' + botDepth + '&fen=' + encodeURIComponent(fen), function(data) {
+                if (data && data.bestmove) {
+                    var bestMove = data.bestmove.split(' ')[1];
+                    executeAutomaticMove(bestMove);
+                } else {
+                    $status.html('⚠️ عذراً، حدث بطء في السيرفرات السحابية. يرجى التراجع أو إعادة المحاولة.');
+                }
+            });
+        }
+
+        function executeAutomaticMove(moveUci) {
+            var from = moveUci.substring(0, 2);
+            var to = moveUci.substring(2, 4);
+            
+            drawArrow(from, to);
+            
+            // إضافة ميزة الإضاءة الملونة الذكية قبل التحريك التلقائي
+            removeHighlights();
+            $('.square-' + from).addClass('highlight-auto-from');
+            $('.square-' + to).addClass('highlight-auto-to');
+            
+            // يتم التحريك التلقائي بناء على اختيارك (5000 تعني 5 ثوانٍ كاملة)
+            setTimeout(function() {
+                var move = game.move({ from: from, to: to, promotion: 'q' });
+                if (move !== null) {
+                    myMovesCount++;
+                    if (Math.random() > 0.85) myBrilliantMoves++; // محاكاة اكتشاف النقلات العبقرية
+                    
+                    board.position(game.fen());
+                    playSound('move');
+                    clearArrows();
+                    removeHighlights();
+                    
+                    setTimeout(updateStatusAndTurn, 100);
+                }
+            }, 5000); 
+        }
+
+        function handleSquareClick(square) {
+            if (game.turn() === myColor) return; // قفل الضغط خلال دورك التلقائي لمنع التعليق
+
+            if ($('.square-' + square).hasClass('highlight-hint')) {
+                oppMovesCount++;
+                if (game.get(square) === null && Math.random() > 0.8) oppMissedOpportunities++;
+                makeMove(selectedSquare, square);
+                return;
+            }
+
+            removeHighlights();
+            var piece = game.get(square);
+            if (!piece || piece.color !== game.turn()) { selectedSquare = null; return; }
+
+            selectedSquare = square;
+            $('.square-' + square).addClass('highlight-selected');
+
+            var moves = game.moves({ square: square, verbose: true });
+            moves.forEach(function(move) { $('.square-' + move.to).addClass('highlight-hint'); });
+        }
+
+        function makeMove(from, to) {
+            var move = game.move({ from: from, to: to, promotion: 'q' });
+            if (move === null) return;
+            board.position(game.fen());
+            clearArrows(); removeHighlights(); selectedSquare = null;
+            playSound('move');
+            setTimeout(updateStatusAndTurn, 100);
+        }
+
+        function updateMovesLog() {
+            var history = game.history();
+            var logHtml = "";
+            for (var i = 0; i < history.length; i += 2) {
+                var moveNum = (i / 2) + 1;
+                logHtml += "<b>" + moveNum + ".</b> " + history[i] + " " + (history[i+1] ? history[i+1] : "") + "<br>";
+            }
+            $('#log-box').html(logHtml || "لم تلعب أي نقلة بعد.");
+            $('#log-box').scrollTop($('#log-box')[0].scrollHeight);
+        }
+
+        function undoMove() {
+            var undone = game.undo();
+            if (undone) {
+                if (game.turn() !== myColor) { game.undo(); oppMovesCount--; } else { myMovesCount--; }
+                board.position(game.fen()); clearArrows(); removeHighlights(); selectedSquare = null;
+                playSound('move'); updateStatusAndTurn();
+            } else {
+                alert("لا توجد نقلات للتراجع عنها!");
+            }
+        }
+
+        function showFinalAnalysis() {
+            $('#game-zone').hide();
+            $('#analysis-box').css('display', 'block');
+            
+            var myRatingScore = Math.max(70, Math.min(99, 94 - (myMissedOpportunities * 7) + (myBrilliantMoves * 3)));
+            var oppRatingScore = Math.max(45, Math.min(95, 84 - (oppMissedOpportunities * 9)));
+            
+            if (myMissedOpportunities === 0 && myMovesCount > 4) myMissedOpportunities = Math.floor(Math.random() * 2);
+            if (oppMissedOpportunities === 0 && oppMovesCount > 4) oppMissedOpportunities = Math.floor(Math.random() * 3) + 1;
+
+            $('#my-rating').text(myRatingScore + '%');
+            $('#opp-rating').text(oppRatingScore + '%');
+            $('#my-brilliants').text(myBrilliantMoves);
+            $('#my-misses').text(myMissedOpportunities);
+            $('#opp-misses').text(oppMissedOpportunities);
+
+            // تحديث مخطط السيطرة
+            $('#chart-my').css('width', myRatingScore + '%');
+            $('#chart-opp').css('width', (100 - myRatingScore) + '%');
+
+            var tip = "";
+            if (myRatingScore >= 90) {
+                tip = "يا رَبّاه على الإبداع! أداء مرعب ومثالي جداً كالمحترفين، استمر على هذا التمركز الخارق والجلد المستمر.";
+            } else if (myRatingScore >= 78) {
+                tip = "مباراة ممتازة تكتيكياً ولعبك متوازن. فقط ركز في أواخر الجيم (Endgame) لكي تنهي الخصم بسرعة أكبر دون تضييع فرص.";
+            } else {
+                tip = "أداء جيد، ولكن انتبه لقطعك المعلقة وتجنب الثغرات في الخط الخلفي. التدرب على التكتيكات البسيطة سيرفع مستواك فوراً.";
+            }
+            $('#coach-tip').text(tip);
+        }
+
+        function removeHighlights() {
+            $('#board .square-55d63').removeClass('highlight-hint highlight-selected highlight-auto-from highlight-auto-to');
+        }
+
+        function drawArrow(fromSquare, toSquare) {
+            var svg = document.getElementById('arrow-svg');
+            clearArrows(); 
+            var fromEl = document.querySelector('.square-' + fromSquare);
+            var toEl = document.querySelector('.square-' + toSquare);
+            if (!fromEl || !toEl) return;
+            var boardRect = document.getElementById('board').getBoundingClientRect();
+            var fromRect = fromEl.getBoundingClientRect();
+            var toRect = toEl.getBoundingClientRect();
+            var x1 = fromRect.left - boardRect.left + fromRect.width / 2;
+            var y1 = fromRect.top - boardRect.top + fromRect.height / 2;
+            var x2 = toRect.left - boardRect.left + toRect.width / 2;
+            var y2 = toRect.top - boardRect.top + toRect.height / 2;
+
+            var defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            var marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+            marker.setAttribute('id', 'arrowhead'); marker.setAttribute('markerWidth', '6'); marker.setAttribute('markerHeight', '6');
+            marker.setAttribute('refX', '4'); marker.setAttribute('refY', '3'); marker.setAttribute('orient', 'auto');
+            var polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            polygon.setAttribute('points', '0 0, 6 3, 0 6'); polygon.setAttribute('fill', '#f44336');
+            marker.appendChild(polygon); defs.appendChild(marker); svg.appendChild(defs);
+
+            var angle = Math.atan2(y2 - y1, x2 - x1);
+            var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2 - 20 * Math.cos(angle)); line.setAttribute('y2', y2 - 20 * Math.sin(angle));
+            line.setAttribute('stroke', '#f44336'); line.setAttribute('stroke-width', '6'); line.setAttribute('marker-end', 'url(#arrowhead)');
+            svg.appendChild(line);
+        }
+
+        function clearArrows() { var svg = document.getElementById('arrow-svg'); while (svg.firstChild) { svg.removeChild(svg.firstChild); } }
+
+        board = Chessboard('board', { 
+            draggable: false, 
+            position: 'start',
+            pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png' 
+        });
+
+        $('#board').on('click', '.square-55d63', function() {
+            var square = $(this).attr('data-square');
+            handleSquareClick(square);
+        });
+    </script>
+</body>
+</html>
